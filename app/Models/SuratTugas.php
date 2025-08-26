@@ -44,6 +44,10 @@ class SuratTugas extends Model
         'tanggal_penomoran_sekdir', // TAMBAHKAN
         'sekdir_processor_id', // TAMBAHKAN
         'lokasi_kegiatan',
+        'template_nama_kementerian',
+        'template_nama_direktur',
+        'template_nip_direktur',
+        'template_tembusan',
     ];
 
     protected $casts = [
@@ -56,6 +60,7 @@ class SuratTugas extends Model
         'wadir_signature_position' => 'array',
         'direktur_signature_position' => 'array',
         'lokasi_kegiatan' => 'array',
+        'template_tembusan' => 'array',
     ];
 
     // Relasi ke User (Pengusul)

@@ -45,7 +45,7 @@
                 <div class="surat-tugas-header">
                     <img src="{{ asset('img/polban.png') }}" alt="POLBAN Logo" />
                     <div class="surat-tugas-header-text">
-                        <h1>{{ $suratSettings->nama_kementerian ?? 'KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI' }}</h1>
+                        <h1>{{ $suratTugas->template_nama_kementerian ?? 'KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI' }}</h1>
                         <h2>POLITEKNIK NEGERI BANDUNG</h2>
                         <p>Jalan Gegerkalong Hilir, Desa Ciwaruga, Bandung 40012, Kotak Pos 1234,</p>
                         <p>Telepon: (022) 2013789, Faksimile: (022) 2013889</p>
@@ -60,10 +60,17 @@
                         <h4 class="surattugas" style="text-decoration: none; margin-bottom: 4px;">SURAT TUGAS</h4>
                         <h4 class="nomor" style="margin-top: 0;">Nomor: {{ $suratTugas->nomor_surat_tugas_resmi }}</h4>
                     </div>
-                    
+
                     {{-- Panggil partial untuk menampilkan personel --}}
                     @include('layouts.pengusul.partials._personnel_display', ['suratTugas' => $suratTugas])
 
+                    @php
+                        $personnelCount = $suratTugas->detailPelaksanaTugas->count();
+                        $lokasiCount = count($suratTugas->lokasi_kegiatan);
+                        $isLampiran = $personnelCount > 3 || ($personnelCount > 2 && $lokasiCount > 1);
+                    @endphp
+
+                    {{-- @if (!$isLampiran) --}}
                     {{-- Tampilkan bagian detail kegiatan --}}
                     <p style="margin-top: 20px; margin-bottom: 10px;">
                         Untuk mengikuti kegiatan <strong>{{ $suratTugas->perihal_tugas }}</strong>, diselenggarakan oleh <strong>{{ $suratTugas->nama_penyelenggara }}</strong> pada:
@@ -95,7 +102,8 @@
                             </tr>
                         </tbody>
                     </table>
-                    
+                    {{-- @endif --}}
+
                     <p style="margin-top: 20px;">Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.</p>
 
                     {{-- Footer Surat Utama --}}
@@ -105,7 +113,7 @@
                                 <div>
                                     <p class="fw-bold mb-1">Tembusan:</p>
                                     <ol class="mb-0" style="padding-left: 20px;">
-                                        @forelse ($suratSettings->tembusan_default ?? [] as $tembusan)
+                                        @forelse ($suratTugas->template_tembusan ?? [] as $tembusan)
                                             <li>{{ $tembusan }}</li>
                                         @empty
                                             <li>-</li>
@@ -121,40 +129,39 @@
                                 @else
                                     <div style="height: 60px;"></div>
                                 @endif
-                                <p class="fw-bold mb-0" style="margin-top: -5px;">{{ $suratSettings->nama_direktur ?? '' }}</p>
-                                <p class="mb-0">NIP {{ $suratSettings->nip_direktur ?? '' }}</p>
+                                <p class="fw-bold mb-0" style="margin-top: -5px;">{{ $suratTugas->template_nama_direktur ?? '' ?? '' }}</p>
+                                <p class="mb-0">NIP {{ $suratTugas->template_nip_direktur ?? '' }}</p>
                             </td>
                         </tr>
                     </table>
                 </div>
             </div>
         </div>
-        
+
         {{-- =================================================================== --}}
         {{-- LOGIKA UNTUK MENAMPILKAN LAMPIRAN --}}
         {{-- =================================================================== --}}
-        @if ($suratTugas->detailPelaksanaTugas->count() > 5)
+        @if ($isLampiran)
             @php
                 $personnels = $suratTugas->detailPelaksanaTugas;
                 $pegawai = $personnels->where('personable_type', \App\Models\Pegawai::class);
                 $mahasiswa = $personnels->where('personable_type', \App\Models\Mahasiswa::class);
-                $itemsPerPage = 15;
-                
-                // Gabungkan semua personel untuk dipecah per halaman
+                $itemsPerPage = 9;
                 $allPersonnel = $pegawai->merge($mahasiswa);
                 $allPersonnelChunks = $allPersonnel->chunk($itemsPerPage);
             @endphp
             
             @foreach ($allPersonnelChunks as $pageIndex => $chunk)
                 <div class="paper-preview-wrapper" style="margin-top: 2rem;">
-                    <div class="document-container surat-tugas-body" style="min-height: auto;">
-                        <div class="surat-tugas-content">
-                            <p style="text-align: left; margin-top: 0;">Lampiran: {{ $suratTugas->nomor_surat_tugas_resmi }}</p>
-                            
-                            @php
-                                $pegawaiInChunk = $chunk->where('personable_type', \App\Models\Pegawai::class);
-                                $mahasiswaInChunk = $chunk->where('personable_type', \App\Models\Mahasiswa::class);
-                            @endphp
+                <div class="document-container surat-tugas-body" style="min-height: auto; margin-top: 2rem; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
+                    <div class="surat-tugas-content">
+                        {{-- <h4 style="text-align: left; margin-bottom: 5px; font-weight: normal;">Lampiran Surat Tugas</h4> --}}
+                        <p style="text-align: left; margin-top: 0;">Lampiran: {{ $suratTugas->nomor_surat_tugas_resmi }}</p>
+                        
+                        @php
+                            $pegawaiInChunk = $chunk->where('personable_type', \App\Models\Pegawai::class);
+                            $mahasiswaInChunk = $chunk->where('personable_type', \App\Models\Mahasiswa::class);
+                        @endphp
 
                             @if ($pegawaiInChunk->isNotEmpty())
                                 <p>1. Pegawai</p>
@@ -201,6 +208,7 @@
                             @endif
                         </div>
                     </div>
+                    </div>
                 </div>
             @endforeach
         @endif
@@ -211,7 +219,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/pengusul_content.css') }}">
     <link rel="stylesheet" href="{{ asset('css/template-surat.css') }}">
-    
+
     {{-- CSS khusus untuk memperbaiki tampilan history/show --}}
     <style>
         /* Wrapper untuk pratinjau kertas - menyesuaikan dengan pengusul/preview-surat */
@@ -224,7 +232,7 @@
             border-radius: 8px;
             overflow: hidden;
         }
-        
+
         /* Override document-container untuk ukuran yang lebih proporsional */
         .paper-preview-wrapper .document-container {
             width: 100%;
@@ -239,7 +247,7 @@
             font-size: 12pt; /* Ukuran font yang lebih besar */
             line-height: 1.6;
         }
-        
+
         /* Perbaiki header surat */
         .paper-preview-wrapper .surat-tugas-header {
             display: flex;
@@ -247,108 +255,108 @@
             gap: 20px;
             margin-bottom: 15px;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-header img {
             width: 80px;
             height: auto;
             flex-shrink: 0;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-header-text {
             flex: 1;
             text-align: center;
             font-size: 11pt;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-header-text h1 {
             font-size: 14pt;
             font-weight: bold;
             margin: 0 0 3px 0;
             line-height: 1.2;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-header-text h2 {
             font-size: 13pt;
             font-weight: bold;
             margin: 0 0 8px 0;
             line-height: 1.2;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-header-text p {
             font-size: 10pt;
             margin: 1px 0;
             line-height: 1.3;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-header-line {
             border: 0;
             border-top: 2px solid #000;
             margin: 15px 0 25px 0;
         }
-        
+
         /* Perbaiki konten surat */
         .paper-preview-wrapper .surat-tugas-content {
             font-size: 12pt;
             line-height: 1.6;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-content h4 {
             font-size: 13pt;
             font-weight: bold;
             margin: 0;
             line-height: 1.3;
         }
-        
+
         .paper-preview-wrapper .surat-tugas-content p {
             margin-bottom: 12px;
             text-align: justify;
         }
-        
+
         /* Perbaiki tabel */
         .paper-preview-wrapper .table {
             font-size: 12pt;
             line-height: 1.5;
         }
-        
+
         .paper-preview-wrapper .table td {
             padding: 4px 8px;
             border: none;
             vertical-align: top;
         }
-        
+
         .paper-preview-wrapper .table-bordered td,
         .paper-preview-wrapper .table-bordered th {
             border: 1px solid #000;
             padding: 6px 8px;
             font-size: 11pt;
         }
-        
+
         /* Responsive adjustments */
         @media (max-width: 768px) {
             .paper-preview-wrapper .document-container {
                 padding: 20px 30px;
                 font-size: 11pt;
             }
-            
+
             .paper-preview-wrapper .surat-tugas-header {
                 flex-direction: column;
                 align-items: center;
                 text-align: center;
                 gap: 15px;
             }
-            
+
             .paper-preview-wrapper .surat-tugas-header img {
                 width: 70px;
             }
         }
-        
+
         @media print {
             .paper-preview-wrapper {
                 box-shadow: none;
                 margin: 0;
                 max-width: none;
             }
-            
+
             .paper-preview-wrapper .document-container {
                 padding: 2cm 3cm;
                 font-size: 12pt;

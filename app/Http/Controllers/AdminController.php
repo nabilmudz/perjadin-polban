@@ -23,7 +23,7 @@ class AdminController extends Controller
         // 1. Ambil parameter untuk sorting, defaultnya 'updated_at' desc (terbaru)
         $sort = $request->input('sort', 'updated_at');
         $direction = $request->input('direction', 'desc');
-        
+
         // (Opsional tapi direkomendasikan) Daftar kolom yang boleh di-sort
         $sortableColumns = ['nama', 'nip', 'jabatan', 'updated_at'];
         if (!in_array($sort, $sortableColumns)) {
@@ -31,20 +31,29 @@ class AdminController extends Controller
         }
 
         // 2. Ambil semua data pegawai dan terapkan pengurutan
-        $pegawai = Pegawai::orderBy($sort, $direction)->get();
+
+        $query = Pegawai::query();
+        $query->orderBy($sort, $direction);
+
+        // ===================================================================
+        // <-- AWAL PERUBAHAN PEGAWAI -->
+        // ===================================================================
+        // Ganti get() dengan paginate()
+        // Angka 10 berarti 10 data per halaman, bisa Anda sesuaikan.
+        $pegawai = $query->paginate(10)->appends($request->query());
 
         // 3. Kirim variabel sort dan direction ke view
         return view('layouts.admin.pegawai', compact('pegawai', 'sort', 'direction'));
 
     }
-    
+
 
     public function mahasiswa(Request $request)
     {
         // 1. Ambil parameter untuk sorting, defaultnya 'updated_at' desc (terbaru)
         $sort = $request->input('sort', 'updated_at');
         $direction = $request->input('direction', 'desc');
-        
+
         // Daftar kolom yang boleh di-sort
         $sortableColumns = ['nama', 'nim', 'jurusan', 'prodi', 'updated_at'];
         if (!in_array($sort, $sortableColumns)) {
@@ -52,7 +61,15 @@ class AdminController extends Controller
         }
 
         // 2. Ambil semua data mahasiswa dan terapkan pengurutan
-        $mahasiswa = Mahasiswa::orderBy($sort, $direction)->get();
+
+        $query = Mahasiswa::query();
+        $query->orderBy($sort, $direction);
+
+        // ===================================================================
+        // <-- AWAL PERUBAHAN MAHASISWA -->
+        // ===================================================================
+        // Ganti get() dengan paginate()
+        $mahasiswa = $query->paginate(10)->appends($request->query());
 
         // 3. Kirim variabel sort dan direction ke view
         return view('layouts.admin.mahasiswa', compact('mahasiswa', 'sort', 'direction'));
@@ -85,7 +102,7 @@ class AdminController extends Controller
     {
         // Cari user berdasarkan ID
         $user = User::findOrFail($id);
-        
+
         // Hapus akun yang ditemukan
         $user->delete();
 
@@ -147,7 +164,7 @@ class AdminController extends Controller
     {
         // **PERBAIKAN DI SINI: Langsung get dari DB, bukan firstOrCreate**
         $settings = TemplateSurat::find(1);
-        
+
         // Jika tidak ditemukan di database, buat objek kosong baru untuk form
         if (!$settings) {
             $settings = new TemplateSurat(); // Buat instance kosong
@@ -206,7 +223,7 @@ class AdminController extends Controller
         // Hapus file template yang ada di storage
         \Storage::delete($template->template_file);
         $template->delete();
-    
+
         return redirect()->route('admin.template')->with('success_message', 'Template surat berhasil dihapus!');
     }
 
@@ -233,7 +250,7 @@ class AdminController extends Controller
 
         try {
             Excel::import(new PegawaiImport, $request->file('file_pegawai'));
-            
+
             return redirect()->route('admin.pegawai')->with('success_message', 'Data pegawai berhasil diimpor!');
 
         } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
@@ -254,7 +271,7 @@ class AdminController extends Controller
 
         try {
             Excel::import(new MahasiswaImport, $request->file('file_mahasiswa'));
-            
+
             return redirect()->route('admin.mahasiswa')->with('success_message', 'Data mahasiswa berhasil diimpor!');
 
         } catch (\Exception $e) {

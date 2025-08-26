@@ -33,9 +33,9 @@
                             <td>{{ $item->jabatan }}</td>
                             <td>
                                 <div class="form-check form-switch d-flex align-items-center">
-                                    <input 
-                                        class="form-check-input toggle-aktif" 
-                                        type="checkbox" 
+                                    <input
+                                        class="form-check-input toggle-aktif"
+                                        type="checkbox"
                                         role="switch"
                                         data-id="{{ $item->id }}"
                                         {{ $item->aktif ?? true ? 'checked' : '' }}
@@ -51,6 +51,9 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+        <div class="d-flex justify-content-end mt-3">
+            {{ $pegawai->links() }}
         </div>
     </div>
 </div>

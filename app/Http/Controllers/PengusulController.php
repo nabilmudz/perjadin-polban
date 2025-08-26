@@ -129,7 +129,7 @@ class PengusulController extends Controller
 
     $pegawais = Pegawai::all();
     $mahasiswa = Mahasiswa::all();
-    
+
     // <-- TAMBAHKAN BLOK KODE INI -->
     $suratSettings = TemplateSurat::find(1);
     if (!$suratSettings) {
@@ -171,13 +171,13 @@ class PengusulController extends Controller
             'prodi' => $detail->personable_type === Mahasiswa::class ? ($detail->personable->prodi ?? '-') : null,
         ];
     })->toArray();
-    
+
     // <-- PERBAIKI JUGA BAGIAN compact() -->
     return view('layouts.pengusul.pengusulan', compact(
-        'pegawais', 
-        'mahasiswa', 
-        'draftData', 
-        'selectedPersonel', 
+        'pegawais',
+        'mahasiswa',
+        'draftData',
+        'selectedPersonel',
         'draft',
         'suratSettings', // <-- Pastikan ini ditambahkan
         'tahunList',
@@ -217,65 +217,53 @@ class PengusulController extends Controller
             $suratSettings->nip_direktur = '';
             $suratSettings->tembusan_default = [];
         }
-        
+
         $tahunSekarang = now()->year;
         $tahunList = [$tahunSekarang, $tahunSekarang - 1];
         $kodePerihal = 'RT.01.00';
 
-        $kodePengusul = Auth::user()->kode_pengusul ?? ''; 
+        $kodePengusul = Auth::user()->kode_pengusul ?? '';
 
         return view('layouts.pengusul.pengusulan', compact('pegawais', 'mahasiswa', 'kodePengusul', 'tahunList', 'kodePerihal', 'suratSettings'));
     }
 
-    public function storePengusulan(Request $request, $draft_id = null)
+   public function storePengusulan(Request $request, $draft_id = null)
     {
         Log::info('Menerima data pengusulan:', $request->all());
 
         // 1. Menggabungkan komponen nomor surat untuk validasi
-        $kodePerihal = 'RT.01.00'; // Kode Perihal statis
+        $kodePerihal = $request->kode_perihal ?? 'RT.01.00';
         $nomorSuratGabungan = $request->nomor_urutan_surat . '/'
             . $request->kode_pengusul . '/'
             . $kodePerihal . '/'
             . $request->tahun_nomor_surat;
 
-        // Menambahkan nomor surat gabungan ke request untuk divalidasi
-        $request->merge([
-            'nomor_surat_usulan_jurusan' => $nomorSuratGabungan
-        ]);
+        $request->merge(['nomor_surat_usulan_jurusan' => $nomorSuratGabungan]);
 
         // 2. Aturan Validasi
-        // Rule unik akan mengabaikan draf saat ini jika sedang dalam mode edit
         $uniqueRule = Rule::unique('surat_tugas', 'nomor_surat_usulan_jurusan');
         if ($draft_id) {
             $uniqueRule->ignore($draft_id, 'surat_tugas_id');
         }
 
         $validator = Validator::make($request->all(), [
-            'nama_kegiatan'                 => 'required|string|max:255',
-            'diusulkan_kepada'              => 'required|string',
-            'surat_undangan'                => 'nullable|file|mimes:pdf,doc,docx|max:2048',
-            'nama_penyelenggara'            => 'nullable|string|max:255',
-            'tanggal_pelaksanaan'           => 'required|string',
-            'provinsi'                      => 'required|string',
-            'pembiayaan'                    => 'required|string|in:Polban,Penyelenggara,Polban dan Penyelenggara',
-            'pegawai_ids'                   => 'nullable|array',
-            'pegawai_ids.*'                 => 'exists:pegawai,id',
-            'mahasiswa_ids'                 => 'nullable|array',
-            'mahasiswa_ids.*'               => 'exists:mahasiswa,id',
-            'status_pengajuan'              => 'required|string|in:draft,diajukan',
-            'nomor_urutan_surat'            => 'required|string|max:10',
-            'kode_pengusul'                 => 'required|string|max:10',
-            'tahun_nomor_surat'             => 'required|string|digits:4',
-            'nomor_surat_usulan_jurusan'    => ['required', $uniqueRule], // Asumsi $uniqueRule sudah didefinisikan di atasnya
-            
-            // Aturan baru untuk multi-lokasi
-            'lokasi'                        => 'required|array|min:1',
-            'lokasi.*.tempat'               => 'required|string|max:255',
-            'lokasi.*.alamat'               => 'required|string|max:255',
-
+            'nama_kegiatan'              => 'required|string|max:255',
+            'diusulkan_kepada'           => 'required|string',
+            'surat_undangan'             => 'nullable|file|mimes:pdf,doc,docx|max:2048',
+            'nama_penyelenggara'         => 'nullable|string|max:255',
+            'tanggal_pelaksanaan'        => 'required|string',
+            'provinsi'                   => 'required|string',
+            'pembiayaan'                 => 'required|string',
+            'status_pengajuan'           => 'required|string|in:draft,diajukan',
+            'nomor_urutan_surat'         => 'required|string|max:10',
+            'kode_pengusul'              => 'required|string|max:10',
+            'tahun_nomor_surat'          => 'required|string|digits:4',
+            'nomor_surat_usulan_jurusan' => ['required', $uniqueRule],
+            'lokasi'                     => 'required|array|min:1',
+            'lokasi.*.tempat'            => 'required|string|max:255',
+            'lokasi.*.alamat'            => 'required|string|max:255',
         ], [
             'nomor_surat_usulan_jurusan.unique' => 'Nomor surat usulan ini sudah pernah digunakan.',
-            // Pesan error kustom untuk lokasi
             'lokasi.required' => 'Minimal harus ada satu lokasi kegiatan.',
             'lokasi.*.tempat.required' => 'Tempat kegiatan tidak boleh kosong.',
             'lokasi.*.alamat.required' => 'Alamat kegiatan tidak boleh kosong.',
@@ -288,40 +276,38 @@ class PengusulController extends Controller
 
         // 3. Penanganan Upload File
         $pathSuratUndangan = null;
-        // Jika sedang mengedit draf, cek apakah ada file lama untuk dihapus
         if ($draft_id) {
             $existingDraft = SuratTugas::find($draft_id);
             if ($existingDraft) {
-                $pathSuratUndangan = $existingDraft->path_file_surat_usulan; // Pertahankan file lama jika tidak ada upload baru
+                $pathSuratUndangan = $existingDraft->path_file_surat_usulan;
             }
         }
-
         if ($request->hasFile('surat_undangan')) {
-            // Jika ada file baru diupload, hapus file lama (jika ada)
             if ($pathSuratUndangan && Storage::disk('public')->exists($pathSuratUndangan)) {
                 Storage::disk('public')->delete($pathSuratUndangan);
             }
-            // Simpan file baru
             $pathSuratUndangan = $request->file('surat_undangan')->store('surat_undangan', 'public');
         }
 
-        // 4. Memulai Transaksi Database
         try {
-            \DB::beginTransaction();
+            DB::beginTransaction();
+
+            // 4. Ambil data template untuk di-snapshot
+            $template = TemplateSurat::find(1);
+            if (!$template) {
+                // Fallback jika template belum ada
+                $template = new TemplateSurat([
+                    'nama_kementerian' => 'KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI',
+                    'nama_direktur' => '[Nama Direktur Belum Diatur]',
+                    'nip_direktur' => '[NIP Direktur Belum Diatur]',
+                    'tembusan_default' => ['Para Wakil Direktur', 'Ketua Jurusan'],
+                ]);
+            }
 
             // Parsing Tanggal Berangkat dan Kembali
-            $tanggal_pelaksanaan = $request->tanggal_pelaksanaan;
-            $tanggal_berangkat = null;
-            $tanggal_kembali = null;
-
-            if (strpos($tanggal_pelaksanaan, ' → ') !== false) {
-                $tanggal_parts = explode(' → ', $tanggal_pelaksanaan);
-                $tanggal_berangkat = Carbon::createFromFormat('d/m/Y', trim($tanggal_parts[0]))->format('Y-m-d');
-                $tanggal_kembali = Carbon::createFromFormat('d/m/Y', trim($tanggal_parts[1]))->format('Y-m-d');
-            } else {
-                $tanggal_berangkat = Carbon::createFromFormat('d/m/Y', trim($tanggal_pelaksanaan))->format('Y-m-d');
-                $tanggal_kembali = $tanggal_berangkat; // Jika hanya satu tanggal
-            }
+            $tanggal_parts = explode(' → ', $request->tanggal_pelaksanaan);
+            $tanggal_berangkat = Carbon::createFromFormat('d/m/Y', trim($tanggal_parts[0]))->format('Y-m-d');
+            $tanggal_kembali = isset($tanggal_parts[1]) ? Carbon::createFromFormat('d/m/Y', trim($tanggal_parts[1]))->format('Y-m-d') : $tanggal_berangkat;
 
             // 5. Menyiapkan Data untuk Disimpan
             $suratTugasData = [
@@ -329,81 +315,72 @@ class PengusulController extends Controller
                 'nomor_surat_usulan_jurusan' => $nomorSuratGabungan,
                 'diusulkan_kepada'           => $request->diusulkan_kepada,
                 'perihal_tugas'              => $request->nama_kegiatan,
-                'lokasi_kegiatan'            => $request->lokasi, // <-- Ini yang benar
+                'lokasi_kegiatan'            => $request->lokasi,
                 'kota_tujuan'                => $request->provinsi,
                 'tanggal_berangkat'          => $tanggal_berangkat,
                 'tanggal_kembali'            => $tanggal_kembali,
                 'path_file_surat_usulan'     => $pathSuratUndangan,
                 'sumber_dana'                => $request->pembiayaan,
                 'pagu_desentralisasi'        => $request->boolean('pagu_desentralisasi'),
-                'pagu_nominal'               => $request->input('pagu_nominal') ?? null,
                 'nama_penyelenggara'         => $request->input('nama_penyelenggara'),
                 'status_surat'               => $request->input('status_pengajuan') === 'diajukan' ? 'pending_wadir_review' : 'draft',
                 'nomor_urutan_surat'         => $request->nomor_urutan_surat,
-                'kode_perihal'               => $kodePerihal, // Asumsi $kodePerihal sudah ada
+                'kode_perihal'               => $kodePerihal,
                 'tahun_nomor_surat'          => $request->tahun_nomor_surat,
+                // Menyalin data template ke record surat tugas
+                'template_nama_kementerian'  => $template->nama_kementerian,
+                'template_nama_direktur'     => $template->nama_direktur,
+                'template_nip_direktur'      => $template->nip_direktur,
+                'template_tembusan'          => $template->tembusan_default,
             ];
 
             // 6. Menyimpan atau Memperbarui Data Surat Tugas
+            $suratTugas = SuratTugas::updateOrCreate(
+                ['surat_tugas_id' => $draft_id], // Kunci untuk mencari
+                $suratTugasData // Data untuk di-update atau di-create
+            );
+
+            // Hapus detail pelaksana lama sebelum menambahkan yang baru (hanya jika update)
             if ($draft_id) {
-                // Mode Update Draft
-                $suratTugas = SuratTugas::where('surat_tugas_id', $draft_id)
-                                        ->where('user_id', auth()->id())
-                                        ->where('status_surat', 'draft')
-                                        ->firstOrFail();
-                $suratTugas->update($suratTugasData);
-                // Hapus detail pelaksana lama untuk diganti dengan yang baru
                 $suratTugas->detailPelaksanaTugas()->delete();
-            } else {
-                // Mode Create Baru
-                $suratTugas = SuratTugas::create($suratTugasData);
             }
 
             // 7. Menyimpan Detail Pelaksana Tugas
             $pegawai_ids = $request->input('pegawai_ids', []);
-            $mahasiswa_ids = $request->input('mahasiswa_ids', []);
-            
             foreach ($pegawai_ids as $pegawai_id) {
                 DetailPelaksanaTugas::create([
                     'surat_tugas_id'  => $suratTugas->surat_tugas_id,
                     'personable_id'   => $pegawai_id,
                     'personable_type' => Pegawai::class,
-                    'status_sebagai'  => 'Peserta', // Anda bisa membuat ini dinamis jika perlu
+                    'status_sebagai'  => 'Peserta', // Default, bisa dibuat dinamis
                 ]);
             }
-
+            $mahasiswa_ids = $request->input('mahasiswa_ids', []);
             foreach ($mahasiswa_ids as $mahasiswa_id) {
                 DetailPelaksanaTugas::create([
                     'surat_tugas_id'  => $suratTugas->surat_tugas_id,
                     'personable_id'   => $mahasiswa_id,
                     'personable_type' => Mahasiswa::class,
-                    'status_sebagai'  => 'Peserta', // Anda bisa membuat ini dinamis jika perlu
+                    'status_sebagai'  => 'Peserta', // Default, bisa dibuat dinamis
                 ]);
             }
 
             // 8. Commit Transaksi dan Kirim Respon
-            \DB::commit();
+            DB::commit();
             Log::info('Pengusulan berhasil diproses. Status: ' . $request->input('status_pengajuan') . ', Surat Tugas ID: ' . $suratTugas->surat_tugas_id);
-            
-            $message = 'Pengusulan berhasil ' . ($request->input('status_pengajuan') === 'draft' ? 'disimpan sebagai draf' : 'diajukan dan menunggu review Wakil Direktur') . '!';
 
+            $message = 'Pengusulan berhasil ' . ($request->input('status_pengajuan') === 'draft' ? 'disimpan sebagai draf' : 'diajukan');
             return response()->json(['success' => true, 'message' => $message], 200);
 
         } catch (\Exception $e) {
-            \DB::rollBack();
-            // Hapus file yang terupload jika terjadi error database
+            DB::rollBack();
             if ($request->hasFile('surat_undangan') && isset($pathSuratUndangan) && Storage::disk('public')->exists($pathSuratUndangan)) {
                 Storage::disk('public')->delete($pathSuratUndangan);
             }
-            
             Log::error('Error menyimpan pengusulan: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString(),
-                'request_data' => $request->all(),
-                'line' => $e->getLine(),
-                'file' => $e->getFile()
+                'trace' => $e->getTraceAsString(), 'request_data' => $request->all()
             ]);
-
-            return response()->json(['success' => false, 'message' => 'Terjadi kesalahan internal saat menyimpan data: ' . $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Terjadi kesalahan internal: ' . $e->getMessage()], 500);
         }
     }
 
@@ -432,7 +409,7 @@ class PengusulController extends Controller
         $tahun = $request->query('tahun_nomor_surat');
 
         $fullNomorSurat = $nomorUrutan . '/' . $kodePengusul . '/' . $kodePerihal . '/' . $tahun;
-        
+
         $isUsed = SuratTugas::where('nomor_surat_usulan_jurusan', $fullNomorSurat)->exists();
 
         return response()->json(['is_used' => $isUsed]);
@@ -460,7 +437,7 @@ class PengusulController extends Controller
 
         return response()->json(['latest_nomor' => (int)$latestNomor ?? 0]);
     }
-    
+
     public function show($id)
     {
         $suratTugas = SuratTugas::with(['detailPelaksanaTugas.personable', 'wadirApprover', 'direkturApprover'])
@@ -475,7 +452,7 @@ class PengusulController extends Controller
 
         return view('layouts.pengusul.show', compact('suratTugas', 'suratSettings'));
     }
-        
+
     public function previewSurat(Request $request)
     {
         $selectedPersonel = [];
@@ -548,7 +525,7 @@ class PengusulController extends Controller
                                     ->where('personable_type', \App\Models\Pegawai::class)
                                     ->exists();
         }
-        
+
         // 3. Cek apakah user adalah WADIR yang menyetujui surat ini
         if (!$isAllowed) {
             $isAllowed = $suratTugas->wadir_approver_id == $user->id;
@@ -558,7 +535,7 @@ class PengusulController extends Controller
         if (!$isAllowed) {
             $isAllowed = $suratTugas->direktur_approver_id == $user->id;
         }
-        
+
         // 5. Cek apakah user adalah SEKDIR yang memproses surat ini
         if (!$isAllowed) {
             $isAllowed = $suratTugas->sekdir_processor_id == $user->id;
@@ -590,7 +567,7 @@ class PengusulController extends Controller
 
         $pdf = Pdf::loadView('pdf.surat_tugas_template', compact('suratTugas', 'suratSettings'));
         $fileName = 'Surat_Tugas_' . str_replace('/', '_', $suratTugas->nomor_surat_tugas_resmi) . '.pdf';
-        
+
         return $pdf->download($fileName);
     }
 }

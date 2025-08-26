@@ -238,7 +238,9 @@ $(document).ready(function () {
     }
 
     // --- Sisa event listener lainnya ---
-    $('#create-task').on('click', function () {
+    // Gantikan blok $('#create-task').on('click', ...) yang lama dengan yang ini
+
+$('#create-task').on('click', function () {
     if (selectedPersonel.length === 0) {
         Swal.fire('Peringatan!', 'Pilih setidaknya satu personel!', 'warning');
         return;
@@ -249,18 +251,21 @@ $(document).ready(function () {
     const attachmentPreviewContainer = $('#attachment-preview-container');
     const pElement = personelPreviewContainer.closest('.surat-tugas-content').find('p').first();
 
-    // Reset
+    // Reset tampilan ke kondisi default sebelum mengisi
     personelPreviewContainer.empty();
     attachmentPreviewContainer.empty().hide();
     pElement.text('Direktur memberi tugas kepada:');
 
-    // Mengisi data umum (tidak berubah)
+    // --- Mengisi data umum di surat utama ---
     const nomorSuratDisplay = `${form.find('input[name="nomor_urutan_surat"]').val()}/${form.find('input[name="kode_pengusul"]').val()}/${form.find('input[name="kode_perihal"]').val()}/${form.find('select[name="tahun_nomor_surat"]').val()}`;
     const formattedDate = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    
     $('#nomor_surat_display').text(nomorSuratDisplay);
     $('#nama_kegiatan_display_text').text(form.find('textarea[name="nama_kegiatan"]').val() || '-');
     $('#nama_penyelenggara_display').text(form.find('input[name="nama_penyelenggara"]').val() || '-');
     $('#tanggal_surat_formatted_display').text(formattedDate);
+
+    // Mengisi tanggal pelaksanaan
     const tanggalValue = form.find('#tanggal_pelaksanaan').val() || '-';
     let tanggalFormatted = '-';
     if (tanggalValue.includes('→')) {
@@ -270,6 +275,8 @@ $(document).ready(function () {
         tanggalFormatted = formatFullDate(tanggalValue);
     }
     $('#tanggal_pelaksanaan_display').text(tanggalFormatted);
+
+    // Mengisi multi-lokasi
     const lokasiPreviewContainer = $('#lokasi_kegiatan_preview');
     lokasiPreviewContainer.empty();
     let lokasiHtml = '<ol style="margin: 0; padding-left: 1.2em;">';
@@ -283,101 +290,51 @@ $(document).ready(function () {
     lokasiHtml += '</ol>';
     lokasiPreviewContainer.html($('.lokasi-entry').length > 0 ? lokasiHtml : '-');
 
+    // --- Logika Inti untuk Tampilan Personel Dinamis ---
     const personnelCount = selectedPersonel.length;
-    let personelHtml = '';
+    const lokasiCount = $('.lokasi-entry').length;
 
-    if (personnelCount > 0 && personnelCount <= 1) {
-        // Tampilan vertikal untuk 1 orang (tetap sama)
-        selectedPersonel.forEach(personel => {
-            personelHtml += `<table class="table table-borderless table-sm mb-3" style="width: 100%;"><tbody>`;
-            personelHtml += `<tr><td style="width: 30%;">Nama</td><td style="width: 5%;">:</td><td>${personel.nama || '-'}</td></tr>`;
-            if (personel.type === 'pegawai') {
-                personelHtml += `<tr><td>NIP</td><td>:</td><td>${personel.nip || '-'}</td></tr>`;
-                personelHtml += `<tr><td>Pangkat/Golongan</td><td>:</td><td>${(personel.pangkat || '-') + ' / ' + (personel.golongan || '-')}</td></tr>`;
-                personelHtml += `<tr><td>Jabatan</td><td>:</td><td>${personel.jabatan || '-'}</td></tr>`;
-            } else { // Mahasiswa
-                personelHtml += `<tr><td>NIM</td><td>:</td><td>${personel.nim || '-'}</td></tr>`;
-                personelHtml += `<tr><td>Jurusan</td><td>:</td><td>${personel.jurusan || '-'}</td></tr>`;
-            }
-            personelHtml += `</tbody></table>`;
-        });
-        personelPreviewContainer.html(personelHtml);
+    // Tentukan apakah perlu dibuat lampiran berdasarkan aturan baru
+    const isLampiran = personnelCount > 3 || (personnelCount > 2 && lokasiCount > 1);
 
-    } else if (personnelCount > 1 && personnelCount <= 5) {
-        // TAMPILAN TABEL UNTUK 2-5 ORANG (BISA CAMPURAN)
-        const pegawai = selectedPersonel.filter(p => p.type === 'pegawai');
-        const mahasiswa = selectedPersonel.filter(p => p.type === 'mahasiswa');
-
-        // Buat tabel untuk Pegawai jika ada
-        if (pegawai.length > 0) {
-            personelHtml += `<h6>Pegawai yang Ditugaskan:</h6>`;
-            personelHtml += `<table class="table table-bordered table-sm" style="font-size: 11pt;"><thead class="text-center"><tr><th>Nama</th><th>NIP</th><th>Pangkat</th><th>Golongan</th><th>Jabatan</th></tr></thead><tbody>`;
-            pegawai.forEach(p => {
-                personelHtml += `<tr><td>${p.nama || '-'}</td><td>${p.nip || '-'}</td><td>${p.pangkat || '-'}</td><td>${p.golongan || '-'}</td><td>${p.jabatan || '-'}</td></tr>`;
-            });
-            personelHtml += `</tbody></table>`;
-        }
-
-        // Buat tabel untuk Mahasiswa jika ada
-        if (mahasiswa.length > 0) {
-            personelHtml += `<h6 style="margin-top: 15px;">Mahasiswa yang Ditugaskan:</h6>`;
-            personelHtml += `<table class="table table-bordered table-sm" style="font-size: 11pt;"><thead class="text-center"><tr><th>Nama</th><th>NIM</th><th>Jurusan</th><th>Prodi</th></tr></thead><tbody>`;
-            mahasiswa.forEach(p => {
-                personelHtml += `<tr><td>${p.nama || '-'}</td><td>${p.nim || '-'}</td><td>${p.jurusan || '-'}</td><td>${p.prodi || '-'}</td></tr>`;
-            });
-            personelHtml += `</tbody></table>`;
-        }
-        personelPreviewContainer.html(personelHtml);
-
-    } else if (personnelCount > 5) {
+    if (isLampiran) {
+        // ========================================================
+        // KASUS LAMPIRAN (>3 personel ATAU >2 personel & >1 lokasi)
+        // ========================================================
         pElement.html('Direktur Politeknik Negeri Bandung menugaskan kepada yang namanya tercantum di dalam lampiran pada surat tugas ini');
         
         const ITEMS_PER_PAGE = 9;
+        const kementerian = $('#attachment-preview-container').data('kementerian') || '...';
+        const direktur = $('#attachment-preview-container').data('direktur') || '';
+        const nip = $('#attachment-preview-container').data('nip') || '';
         
-        // --- BACA DATA SEKALI DAN SIMPAN KE VARIABEL (DI LUAR FUNGSI) ---
-        const kementerian = $('#attachment-preview-container').data('kementerian') || 'KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI';
-        const direktur = $('#attachment-preview-container').data('direktur') || 'Marwansyah, S.E., M.Si., Ph.D.';
-        const nip = $('#attachment-preview-container').data('nip') || '1964050419900310021';
-        
-        // --- FUNGSI UNTUK MEMBUAT TEMPLATE HALAMAN LAMPIRAN ---
         const createAttachmentPageHtml = (isLastPage) => {
             const signatureHtml = isLastPage ? `
-                <table class="table table-borderless table-sm mt-5" style="width: 100%;">
+                <table class="table table-borderless table-sm mt-5">
                     <tr valign="top">
                         <td style="width: 50%;"></td>
                         <td style="width: 50%; text-align: left; vertical-align: bottom;">
                             <p class="mb-1">Bandung, ${formattedDate}</p>
                             <p class="mb-1">Direktur,</p><div style="height: 60px;"></div>
-                            <p class="mb-0">${direktur}</p><p class="mb-0">NIP ${nip}</p>
+                            <p class="fw-bold mb-0">${direktur}</p><p class="mb-0">NIP ${nip}</p>
                         </td>
                     </tr>
                 </table>` : '';
 
-            // Perhatikan: Tidak ada kop surat di sini, hanya judul lampiran
             return `
-                <div class="document-container surat-tugas-body" style="min-height: auto; margin-bottom: 2rem; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
+                <div class="document-container surat-tugas-body" style="min-height: auto; margin-top: 2rem; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
                     <div class="surat-tugas-content">
-                        <p style="text-align: left; margin-top: 0;">Lampiran: ${nomorSuratDisplay}</p>
+                        <h4 style="text-align: left; margin-bottom: 5px; font-weight: normal;">Lampiran Surat Tugas</h4>
+                        <p style="text-align: left; margin-top: 0;">Nomor: ${nomorSuratDisplay}</p>
                         <div class="personnel-attachment-list"></div>
                         ${signatureHtml}
                     </div>
                 </div>`;
         };
 
-        // --- GABUNGKAN SEMUA PERSONEL, LALU BAGI MENJADI HALAMAN-HALAMAN ---
-        const allPersonnelChunks = [];
-        let currentChunk = [];
-        const pegawai = selectedPersonel.filter(p => p.type === 'pegawai');
-        const mahasiswa = selectedPersonel.filter(p => p.type === 'mahasiswa');
+        const chunkArray = (arr, size) => Array.from({ length: Math.ceil(arr.length / size) }, (v, i) => arr.slice(i * size, i * size + size));
+        const allPersonnelChunks = chunkArray([...selectedPersonel], ITEMS_PER_PAGE);
 
-        // Gabungkan semua ke dalam satu array untuk dipecah
-        const allData = [...pegawai, ...mahasiswa];
-
-        for (let i = 0; i < allData.length; i += ITEMS_PER_PAGE) {
-            allPersonnelChunks.push(allData.slice(i, i + ITEMS_PER_PAGE));
-        }
-
-        // --- RENDER SETIAP HALAMAN ---
         allPersonnelChunks.forEach((chunk, pageIndex) => {
             const isLastPage = pageIndex === allPersonnelChunks.length - 1;
             const pageHtml = $(createAttachmentPageHtml(isLastPage));
@@ -387,20 +344,14 @@ $(document).ready(function () {
             const mahasiswaInChunk = chunk.filter(p => p.type === 'mahasiswa');
             
             let tableHtml = '';
-
             if (pegawaiInChunk.length > 0) {
-                tableHtml += `<h6>1. Pegawai</h6><table class="table table-bordered table-sm"><thead><tr><th>Nama</th><th>NIP</th><th>Pangkat</th><th>Golongan</th><th>Jabatan</th></tr></thead><tbody>`;
-                pegawaiInChunk.forEach(p => {
-                    tableHtml += `<tr><td>${p.nama}</td><td>${p.nip}</td><td>${p.pangkat}</td><td>${p.golongan}</td><td>${p.jabatan}</td></tr>`;
-                });
+                tableHtml += `<h6>DAFTAR PEGAWAI</h6><table class="table table-bordered table-sm"><thead><tr><th>Nama</th><th>NIP</th><th>Pangkat</th><th>Golongan</th><th>Jabatan</th></tr></thead><tbody>`;
+                pegawaiInChunk.forEach(p => { tableHtml += `<tr><td>${p.nama}</td><td>${p.nip}</td><td>${p.pangkat}</td><td>${p.golongan}</td><td>${p.jabatan}</td></tr>`; });
                 tableHtml += `</tbody></table>`;
             }
-
             if (mahasiswaInChunk.length > 0) {
-                tableHtml += `<h6 style="margin-top:20px;">2. Mahasiswa</h6><table class="table table-bordered table-sm"><thead><tr><th>Nama</th><th>NIM</th><th>Jurusan</th><th>Prodi</th></tr></thead><tbody>`;
-                mahasiswaInChunk.forEach(p => {
-                    tableHtml += `<tr><td>${p.nama}</td><td>${p.nim}</td><td>${p.jurusan}</td><td>${p.prodi}</td></tr>`;
-                });
+                tableHtml += `<h6 style="margin-top:20px;">DAFTAR MAHASISWA</h6><table class="table table-bordered table-sm"><thead><tr><th>Nama</th><th>NIM</th><th>Jurusan</th><th>Prodi</th></tr></thead><tbody>`;
+                mahasiswaInChunk.forEach(p => { tableHtml += `<tr><td>${p.nama}</td><td>${p.nim}</td><td>${p.jurusan}</td><td>${p.prodi}</td></tr>`; });
                 tableHtml += `</tbody></table>`;
             }
             
@@ -409,9 +360,45 @@ $(document).ready(function () {
         });
 
         attachmentPreviewContainer.show();
-        // ===================================================================
-        // <-- AKHIR LOGIKA BARU -->
-        // ===================================================================
+    } else {
+        // ========================================================
+        // KASUS NON-LAMPIRAN (1 s/d 3 personel)
+        // ========================================================
+        let personelHtml = '';
+        if (personnelCount === 1) {
+            // Tampilan vertikal
+            const personel = selectedPersonel[0];
+            personelHtml += `<table class="table table-borderless table-sm mb-3"><tbody>`;
+            personelHtml += `<tr><td style="width: 30%;">Nama</td><td style="width: 5%;">:</td><td>${personel.nama || '-'}</td></tr>`;
+            if (personel.type === 'pegawai') {
+                personelHtml += `<tr><td>NIP</td><td>:</td><td>${personel.nip || '-'}</td></tr>`;
+                personelHtml += `<tr><td>Pangkat/Golongan</td><td>:</td><td>${(personel.pangkat || '-') + ' / ' + (personel.golongan || '-')}</td></tr>`;
+                personelHtml += `<tr><td>Jabatan</td><td>:</td><td>${personel.jabatan || '-'}</td></tr>`;
+            } else {
+                personelHtml += `<tr><td>NIM</td><td>:</td><td>${personel.nim || '-'}</td></tr>`;
+                personelHtml += `<tr><td>Jurusan</td><td>:</td><td>${personel.jurusan || '-'}</td></tr>`;
+            }
+            personelHtml += `</tbody></table>`;
+        } else { // 2 atau 3 personel
+            // Tampilan tabel terpisah
+            const pegawai = selectedPersonel.filter(p => p.type === 'pegawai');
+            const mahasiswa = selectedPersonel.filter(p => p.type === 'mahasiswa');
+
+            if (pegawai.length > 0) {
+                personelHtml += `<h6>Pegawai yang Ditugaskan:</h6>`;
+                personelHtml += `<table class="table table-bordered table-sm"><thead><tr><th>Nama</th><th>NIP</th><th>Pangkat</th><th>Golongan</th><th>Jabatan</th></tr></thead><tbody>`;
+                pegawai.forEach(p => { personelHtml += `<tr><td>${p.nama}</td><td>${p.nip}</td><td>${p.pangkat}</td><td>${p.golongan}</td><td>${p.jabatan}</td></tr>`; });
+                personelHtml += `</tbody></table>`;
+            }
+
+            if (mahasiswa.length > 0) {
+                personelHtml += `<h6 style="margin-top: 15px;">Mahasiswa yang Ditugaskan:</h6>`;
+                personelHtml += `<table class="table table-bordered table-sm"><thead><tr><th>Nama</th><th>NIM</th><th>Jurusan</th><th>Prodi</th></tr></thead><tbody>`;
+                mahasiswa.forEach(p => { personelHtml += `<tr><td>${p.nama}</td><td>${p.nim}</td><td>${p.jurusan}</td><td>${p.prodi}</td></tr>`; });
+                personelHtml += `</tbody></table>`;
+            }
+        }
+        personelPreviewContainer.html(personelHtml);
     }
     
     

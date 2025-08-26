@@ -16,7 +16,7 @@
       <div class="surat-tugas-header">
         <img src="{{ asset('img/polban.png') }}" alt="POLBAN Logo" />
         <div class="surat-tugas-header-text">
-          <h1>{{ $suratSettings->nama_kementerian ?? ''}}</h1>
+          <h1>{{ $suratTugas->template_nama_kementerian ?? ''}}</h1>
           <h2>POLITEKNIK NEGERI BANDUNG</h2>
           <p>Jalan Gegerkalong Hilir, Desa Ciwaruga, Bandung 40012, Kotak Pos 1234,</p>
           <p>Telepon: (022) 2013789, Faksimile: (022) 2013889</p>
@@ -34,7 +34,7 @@
                       <h4 class="nomor" style="margin-top: 0;">Nomor: </h4>
                     </div>
 
-                    
+
                     @include('layouts.pengusul.partials._personnel_display', ['suratTugas' => $suratTugas])
 
                     <p style="margin-top: 20px; margin-bottom: 10px;">
@@ -67,7 +67,7 @@
                             </tr>
                         </tbody>
                     </table>
-                    
+
                     <p style="margin-top: 20px;">Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.</p>
 
                     <table class="table table-borderless table-sm mt-5">
@@ -76,7 +76,7 @@
                                 <div>
                                     <p class="fw-bold mb-1">Tembusan:</p>
                                     <ol class="mb-0" style="padding-left: 20px;">
-                                        @forelse ($suratSettings->tembusan_default ?? [] as $tembusan)
+                                        @forelse ($suratTugas->template_tembusan ?? [] as $tembusan)
                                             <li>{{ $tembusan }}</li>
                                         @empty
                                             <li>-</li>
@@ -88,8 +88,8 @@
                                 <p class="mb-1">Bandung, {{ now()->translatedFormat('j F Y') }}</p>
                                 <p class="mb-1">Direktur,</p>
                                 <div style="height: 60px;"></div>
-                                <p class="fw-bold mb-0" style="margin-top: -5px;">{{ $suratSettings->nama_direktur ?? '' }}</p>
-                                <p class="mb-0">NIP {{ $suratSettings->nip_direktur ?? '' }}</p>
+                                <p class="fw-bold mb-0" style="margin-top: -5px;">{{ $suratTugas->template_nama_direktur ?? '' }}</p>
+                                <p class="mb-0">NIP {{ $suratTugas->template_nip_direktur ?? '' }}</p>
                             </td>
                         </tr>
                     </table>
@@ -105,17 +105,17 @@
                 $pegawai = $personnels->where('personable_type', \App\Models\Pegawai::class);
                 $mahasiswa = $personnels->where('personable_type', \App\Models\Mahasiswa::class);
                 $itemsPerPage = 9;
-                
+
                 $allPersonnel = $pegawai->merge($mahasiswa);
                 $allPersonnelChunks = $allPersonnel->chunk($itemsPerPage);
             @endphp
-            
+
             @foreach ($allPersonnelChunks as $pageIndex => $chunk)
                 <div class="card-body p-5" style="margin-top: 2rem;">
                     <div class="document-container surat-tugas-body" style="min-height: auto; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
                         <div class="surat-tugas-content">
                             <p style="text-align: left; margin-top: 0;">Lampiran: [Akan Diberikan Kemudian]</p>
-                            
+
                             @php
                                 $pegawaiInChunk = $chunk->where('personable_type', \App\Models\Pegawai::class);
                                 $mahasiswaInChunk = $chunk->where('personable_type', \App\Models\Mahasiswa::class);
@@ -274,11 +274,11 @@
 
 @push('styles')
   <link rel="stylesheet" href="{{ asset('css/paraf_digital.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/wadir_content.css') }}"> 
-    
+    <link rel="stylesheet" href="{{ asset('css/wadir_content.css') }}">
+
     {{-- <link rel="stylesheet" href="{{ asset('css/pengusul_content.css') }}"> --}}
     {{-- <link rel="stylesheet" href="{{ asset('css/template-surat.css') }}"> --}}
-    
+
 @endpush
 
 @endsection
@@ -314,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
     btnEditSumberDana.addEventListener('click', function () {
         // Sembunyikan modal pertama dan tampilkan modal edit
         modalKonfirmasiSumberDana.hide();
-        
+
         // Set radio button di modal edit sesuai dengan nilai saat ini dari input tersembunyi
         const currentSumberDana = updatedSumberDanaInput.value;
         const radioToCheck = document.querySelector(`input[name="sumber_dana_baru"][value="${currentSumberDana}"]`);
@@ -335,7 +335,7 @@ document.addEventListener('DOMContentLoaded', function () {
     btnSimpanDanKonfirmasi.addEventListener('click', function () {
         // Ambil nilai baru dari radio button
         const newSumberDana = document.querySelector('input[name="sumber_dana_baru"]:checked').value;
-        
+
         // Perbarui nilai di input tersembunyi DAN teks di modal pertama
         updatedSumberDanaInput.value = newSumberDana;
         currentSumberDanaText.textContent = newSumberDana;
