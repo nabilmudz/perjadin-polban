@@ -18,6 +18,7 @@ return new class extends Migration
 
             // Kolom dari PDM dan Form Pengusulan
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade'); // Pengusul
+            $table->string('nama_penyelenggara'); // Tambahkan ->unique() Dari form: nomor_surat_usulan
             $table->string('nomor_surat_usulan_jurusan')->unique(); // Tambahkan ->unique() Dari form: nomor_surat_usulan
             $table->string('nomor_surat_tugas_resmi')->nullable(); // Nomor resmi setelah diterbitkan
             $table->text('perihal_tugas'); // Dari form: nama_kegiatan
