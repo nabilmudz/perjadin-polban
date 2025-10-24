@@ -1,6 +1,7 @@
 # Laravel standard
 /vendor/
 /node_modules/
+/public/build/
 /.env
 /.phpunit.result.cache
 /storage

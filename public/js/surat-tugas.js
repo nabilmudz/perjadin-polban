@@ -29,63 +29,11 @@ function showStep(stepNumber) {
         if ($.fn.DataTable.isDataTable('#mahasiswaTable')) $('#mahasiswaTable').DataTable().columns.adjust().draw();
     }
 }
-if (!$.fn.DataTable.isDataTable('#mahasiswaTable')) {
-    $('#mahasiswaTable').DataTable({
-        paging: true,
-        searching: true,
-        info: true,
-        pageLength: 10,
-        lengthMenu: [5, 10, 15],
-        order: [], // no default ordering
-        columnDefs: [
-            { orderable: false, targets: [] } // no column is forced orderable false
-        ]
-    });
-}
-
 
 $(document).ready(function() {
     // Initial setup for form steps
     let currentStep = 1;
     const formSteps = document.querySelectorAll('.form-step');
-    
-    // Base configuration for DataTables
-    const baseOpts = {
-        paging: true,
-        searching: true,
-        info: true,
-        pageLength: 5,
-        lengthMenu: [5, 10, 15],
-        order: [[1, 'asc']]
-    };
-
-    // Pegawai table configuration
-    const pegawaiOpts = {
-        ...baseOpts,
-        columns: [
-            { orderable: false }, // checkbox column
-            { orderable: true },  // no column
-            { orderable: true },  // nama column
-            { orderable: true },  // nip column
-            { orderable: true },  // pangkat column
-            { orderable: true },  // golongan column
-            { orderable: true }   // jabatan column
-        ]
-    };
-
-    // Mahasiswa table configuration
-    const mahasiswaOpts = {
-        ...baseOpts,
-        pageLength: 10,
-        columns: [
-            { orderable: false }, // checkbox column
-            { orderable: true },  // no column
-            { orderable: true },  // nama column
-            { orderable: true },  // nim column
-            { orderable: true },  // jurusan column
-            { orderable: true }   // prodi column
-        ]
-    };
 
     function showStep(stepNumber) {
         formSteps.forEach((step, index) => {
@@ -109,24 +57,23 @@ $(document).ready(function() {
                 $('#data-mahasiswa-table').hide();
                 $('#data-selection-dropdown').text('Data Pegawai');
             }
-            if ($.fn.DataTable.isDataTable('#pegawaiTable')) {
-                $('#pegawaiTable').DataTable().columns.adjust().draw();
-            }
-            if ($.fn.DataTable.isDataTable('#mahasiswaTable')) {
-                $('#mahasiswaTable').DataTable().columns.adjust().draw();
-            }
+            if ($.fn.DataTable.isDataTable('#pegawaiTable')) $('#pegawaiTable').DataTable().columns.adjust().draw();
+            if ($.fn.DataTable.isDataTable('#mahasiswaTable')) $('#mahasiswaTable').DataTable().columns.adjust().draw();
         }
     }
 
     showStep(1);
 
-    // Initialize DataTables
     if (!$.fn.DataTable.isDataTable('#pegawaiTable')) {
-        $('#pegawaiTable').DataTable(pegawaiOpts);
+        $('#pegawaiTable').DataTable({ paging: true, searching: true, info: true, pageLength: 5, lengthMenu: [5, 10, 15], order: [[1, 'asc']], columnDefs: [{ orderable: false, targets: 0 }] });
+    } else {
+        $('#pegawaiTable').DataTable().columns.adjust().draw();
     }
 
     if (!$.fn.DataTable.isDataTable('#mahasiswaTable')) {
-        $('#mahasiswaTable').DataTable(mahasiswaOpts);
+        $('#mahasiswaTable').DataTable({ paging: true, searching: true, info: true, pageLength: 10, lengthMenu: [5, 10, 15], order: [[1, 'asc']], columnDefs: [{ orderable: false, targets: 0 }] });
+    } else {
+        $('#mahasiswaTable').DataTable().columns.adjust().draw();
     }
 
     $('#selectedPersonelContainer').hide();
